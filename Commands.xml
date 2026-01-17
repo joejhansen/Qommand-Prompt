@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<commands>
+	<command ID="Varocity_QommandPalette" DisplayText="Open Qommand Palette" Category="Qommand Palette" Layer="Adventure" Auto="DownPass">
+		<keyboardBind Modifier="ctrl" Key="i" Set="default"/>
+	</command>
+</commands>

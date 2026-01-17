@@ -1,0 +1,9 @@
+{
+    "id": "Varocity_QommandPalette",
+    "title": "Qommand Palette'",
+    "description": "Adds a command palette to the game for when you can't remember a keybind or you can't bother hunting through a menu.",
+    "version": "1.0.0",
+    "author": "Varocity",
+    "tags": "Quality of Life",
+    "PreviewImage": "preview.png"
+}

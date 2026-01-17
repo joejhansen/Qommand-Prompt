@@ -1,0 +1,78 @@
+﻿1/4/2026
+	Like VS or others
+	Shortcut (Ctrl+P by default) that pops up a text input that fuzzy searches for the closest commands to that text string
+		refresh after each keystroke
+		figure out how to do fuzzy searches
+			something about being 1 character away or something
+	
+	look at XRL.UI.Framework.FrameworkSearchInput
+	as Qud.UI.CommandPallet
+	gonna have to dynamically grab all for all of the possible commands at the start of each section
+	non-serializable
+	set up a keybind 
+	
+	figure out how to have pop up scroll window
+	hook it into the TurnAction stuff
+
+	public UIView(string ID, bool WantsTileOver = false, bool ForceFullscreen = false, bool IgnoreForceFullscreen = false, string NavCategory = null, string UICanvas = null, bool TakesScroll = false, int UICanvasHost = 0, bool ForceFullscreenInLegacy = false)
+	[UIView("Varocity_CommandPallet", false, false, false, null, null, false, 0, false, NavCategory = "Menu", UICanvas = "_manuallyshown", UICanvasHost = 1)]
+
+1/5/2026
+	XRL.Core.ActionManager.RunSegment() calls The.Core.PlayerTurn() on line 1055 and 1066
+		notice while(!Keyboard.kbhit()) on line 1047 and bool turnWaitFlag
+	
+	XRL.Core.ActionManager.RunCommands()
+		line 17 Commands.GetReference(i)
+	
+	XRL.Core.ActionManager.EnqueueAction(ActionCommandEntry Entry) // inserts a command into the queue?
+	XRL.Core.GameEventCommand.Issue(string Command, string Type = null, int Level = 0, int Flags = 0)
+
+	XRLCore.PlayerTurn() is a no go, requires access to a private member of XRLCore and an internal member of Player
+
+	Harmony Patch XRL.Core to include a member function bool PlayerTurn(string Command)
+		either that or reverse patch to get access to private and internal members
+
+1/6/2026
+	Use a Transpiler Harmony Patch in order to make a new case in that giant switch in PlayerTurn() that adds a CmdQommandPallet and all of the other logic.
+		basically keep it as the exact same switch case, but one layer deeper and within this small context
+		trick the parent switch into thinking that this child switch gave did things as normal
+		will necessarily require code reuse, but whatever.
+		hanve to handle early returns with a flag probably
+
+
+
+
+<option value="">All AnimationClip, Animator, AnimatorController, AudioClip, AudioSource, BoxCollider, Canvas, CanvasGroup, CanvasRenderer, Font, GameObject, LineRenderer, Material, MeshFilter, MeshRenderer, MonoBehaviour, ParticleSystem, ParticleSystemForceField, ParticleSystemRenderer, RectTransform, Shader, SortingGroup, Sprite, SpriteRenderer, TextAsset, TextMesh, Texture2D,="">Texture2D TrailRenderer, Transform,
+</option>
+
+1/16/2026
+	There's a bug in Qud.UI.QudBaseMenuController.Update() for the logic pertaining to selecting menu items by index, i think
+		in set_selectedOption starting on line 80
+
+		ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+			Parameter name: index
+			  at System.Collections.Generic.List`1[T].get_Item (System.Int32 index) [0x00009] in <13c0c460649d4ce49f991e2c222fa635>:0 
+			  at Qud.UI.QudBaseMenuController`2[DataT,UnityT].SetSelected (Qud.UI.ControlledSelectable item, Qud.UI.QudBaseMenuController+MenuEventPipeline pipeline) [0x000b0] in <50395a8c985845ddb63e142aa55cea37>:0 
+			  at Qud.UI.ControlledSelectable.OnSelect (UnityEngine.EventSystems.BaseEventData eventData) [0x0000e] in <50395a8c985845ddb63e142aa55cea37>:0 
+			  at UnityEngine.EventSystems.ExecuteEvents.Execute (UnityEngine.EventSystems.ISelectHandler handler, UnityEngine.EventSystems.BaseEventData eventData) [0x00000] in <08cb6f085d0842bb9ba071f92b622f79>:0 
+			  at UnityEngine.EventSystems.ExecuteEvents.Execute[T] (UnityEngine.GameObject target, UnityEngine.EventSystems.BaseEventData eventData, UnityEngine.EventSystems.ExecuteEvents+EventFunction`1[T1] functor) [0x00067] in <08cb6f085d0842bb9ba071f92b622f79>:0 
+			UnityEngine.DebugLogHandler:Internal_LogException_Injected(Exception, IntPtr)
+			UnityEngine.DebugLogHandler:Internal_LogException(Exception, Object)
+			UnityEngine.DebugLogHandler:LogException(Exception, Object)
+			UnityEngine.Logger:LogException(Exception, Object)
+			UnityEngine.Debug:LogException(Exception)
+			UnityEngine.EventSystems.ExecuteEvents:Execute(GameObject, BaseEventData, EventFunction`1)
+			UnityEngine.EventSystems.EventSystem:SetSelectedGameObject(GameObject, BaseEventData)
+			UnityEngine.EventSystems.EventSystem:SetSelectedGameObject(GameObject)
+			UnityEngine.UI.Selectable:Select()
+			Qud.UI.ControlledSelectable:set_selected(Boolean)
+			Qud.UI.QudBaseMenuController`2:set_selectedOption(Int32)
+			Qud.UI.QudBaseMenuController`2:Update()
+			Qud.UI.QudTextMenuController:Update()
+
+			menuData.Count and menuItems.Count are not the same when text input is enabled
+				text input will always be from 0 to inputFields.Count-1
+				menuData is added on top of that
+				bottom buttons added on top of that
+			don't forget SetSelected() at 135
+				@ 155
