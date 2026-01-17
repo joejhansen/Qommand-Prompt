@@ -16,9 +16,7 @@ namespace Varocity_QoL.QommandPalette
 {
     internal class QommandPalette
     {
-        public static char SPACE_1_5 = (char)8194;
-        public static char SPACE_2 = (char)8195; // literally what am i doing
-        public static string SPACE = $"{SPACE_1_5}{SPACE_2}";
+        public static System.Char SPACE = '\xFF';
         public static (string, int) GetPrimaryKeybind(GameCommand cmd, char color = 'W')
         {
             string res = "";
@@ -30,7 +28,7 @@ namespace Varocity_QoL.QommandPalette
             if (first.Modifier.IsNullOrEmpty()) res = $"[{first.Key}]";
             else res = $"[{first.Modifier}+{first.Key}]";
             innerLength = res.Length;
-            res = $"- {{{{{color}|{res}}}}}";
+            res = $"{{{{{color}|{res}}}}}";
             return (res, innerLength);
         }
         public static string GameCommandToString(GameCommand cmd, char textColor = 'Y', char keybindColor = 'W')
@@ -39,13 +37,12 @@ namespace Varocity_QoL.QommandPalette
 
             int maxChars = 60;
             string res = "";
-            //string buffer = "";
+            string buffer = "";
             if (cmd.DisplayText.IsNullOrEmpty()) return res;
             var (keybindString, keybindLength) = GetPrimaryKeybind(cmd, keybindColor);
             int paddingNeeded = (maxChars - cmd.DisplayText.Length - keybindLength);
-            //buffer = buffer.PadRight(paddingNeeded, '-'); // 8194 shows empty but it's longer? 8195 is even longer
-            //buffer = buffer.PadRight(paddingNeeded / 2, SPACE_1_5); // 8194 shows empty but it's longer? 8195 is even longer
-            res = ($"{{{{{textColor}|{cmd.DisplayText}}}}} {keybindString}");
+            buffer = buffer.PadRight(paddingNeeded, SPACE);
+            res = ($"{{{{{textColor}|{cmd.DisplayText}}}}}{buffer}{keybindString}");
             return res;
         }
         public static string GetQommand()
@@ -71,15 +68,6 @@ namespace Varocity_QoL.QommandPalette
         }
         public static List<QudMenuItem> GetAllCommandsToItems()
         {
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'-'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'{SPACE_1_5}'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'-'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'{SPACE_2}'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'---'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'{SPACE_2}{SPACE_1_5}'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'---'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'{SPACE_2}{SPACE_2}{SPACE_1_5}'");
-            //XRL.Messages.MessageQueue.AddPlayerMessage($"'{SPACE_2}'");
             List<QudMenuItem> res = CommandBindingManager.CommandsByID
             .ToList()
             .Where(item => IncludeCommand(item.Value))
@@ -87,16 +75,6 @@ namespace Varocity_QoL.QommandPalette
             .ToList();
             res.AddRange(AbilityManager.PlayerAbilities
                 .Select(item => new QudMenuItem { text = Markup.Transform($"{{{{Y|{item.DisplayName}}}}}"), command = item.Command, hotkey = "" }).ToList());
-            //res.AddRange(new List<QudMenuItem> { 
-            //new QudMenuItem { text = $"- NO SPACE'-----'", }
-            //new QudMenuItem { text = $"- NO SPACE'------'", }
-            //,new QudMenuItem {text = $"- SM SPACE'{SPACE_2}{SPACE_2}{SPACE_2}'"}
-            //,new QudMenuItem {text = $"- SM SPACE'{SPACE_2}{SPACE_2}{SPACE_2}{SPACE_1_5}'"}
-            //,new QudMenuItem {text = $"- SM SPACE'{SPACE_2}{SPACE_2}{SPACE_1_5}{SPACE_1_5}'"}
-            //,new QudMenuItem {text = $"- SM SPACE'{SPACE_2}{SPACE_2}{SPACE_1_5}{SPACE_1_5}{SPACE_1_5}'"}
-            //,new QudMenuItem {text = $"- SM SPACE'{SPACE_2}{SPACE_2}{SPACE_2}{SPACE_1_5}{SPACE_1_5}'"}
-
-            //});
             return res;
         }
         public static List<QudMenuItem> FuzzySearch(List<QudMenuItem> data, string input, int threshold = 2, int maxResults = 10)
@@ -108,6 +86,14 @@ namespace Varocity_QoL.QommandPalette
                 .Select(x => x.Item)
                 .Take(maxResults)
                 .ToList();
+        }
+        private static string StripChar(string str, char ch = '\xFF') {
+            string res = "";
+            foreach (char c in str) {
+                if (c == ch) continue;
+                else res += c;
+            }
+            return res;
         }
         private static int LevenshteinDistance(string source, string target)
         {
