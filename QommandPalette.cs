@@ -17,6 +17,7 @@ namespace Varocity_QoL.QommandPalette
     internal class QommandPalette
     {
         public static System.Char SPACE = '\xFF';
+        public static int MAX_MENU_ITEM_CHARS = 60;
         public static (string, int) GetPrimaryKeybind(GameCommand cmd, char color = 'W')
         {
             string res = "";
@@ -33,14 +34,12 @@ namespace Varocity_QoL.QommandPalette
         }
         public static string GameCommandToString(GameCommand cmd, char textColor = 'Y', char keybindColor = 'W')
         {
-
-
-            int maxChars = 60;
+            
             string res = "";
             string buffer = "";
             if (cmd.DisplayText.IsNullOrEmpty()) return res;
             var (keybindString, keybindLength) = GetPrimaryKeybind(cmd, keybindColor);
-            int paddingNeeded = (maxChars - cmd.DisplayText.Length - keybindLength);
+            int paddingNeeded = (MAX_MENU_ITEM_CHARS - cmd.DisplayText.Length - keybindLength);
             buffer = buffer.PadRight(paddingNeeded, SPACE);
             res = ($"{{{{{textColor}|{cmd.DisplayText}}}}}{buffer}{keybindString}");
             return res;

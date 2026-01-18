@@ -15,9 +15,9 @@ using static Qud.UI.QudBaseMenuController;
 // DONE: make all of these exit if it doesn't detect it's from this mod
 // DONE: make window readjust size as menu items come and go, add this to onValueChanged handler of inputField
 // DONE: add the ability names in the ability menu, look at PlayerTurn for that
-// TODO: figure out how to justifyContent: space-between the text on the QudMenuItem.
-        // AHHHHH
+// DONE: figure out how to justifyContent: space-between the text on the QudMenuItem.
 // TODO: make wait and move menu accessible
+// TODO: refine search to exclude \xFF char and keybinds, also make contains > 0 same priority as distance == 0
 [HarmonyPatch(typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>), "Update")]
 public class UpdatePatch
 {

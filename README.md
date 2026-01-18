@@ -2,7 +2,7 @@
 
 A Caves of Qud mod
 
-![Preview image of the command palette](/assets/images/README_img.jpg)
+![Preview image of the command palette](./assets/images/README_img.png)
 
 ## Description
 
@@ -20,4 +20,4 @@ A Harmony Prefix Patch was also applied to the Update(), SetSelected(), and sele
 
 ## Bug Reports
 
-If you spot a bug, please contact me through Steam 
+If you spot a bug, you can make an issue, or preferably [contact me through Steam](https://steamcommunity.com/id/varocity/).
