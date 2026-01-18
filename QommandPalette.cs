@@ -139,36 +139,47 @@ namespace Varocity_QoL.QommandPalette
         {
             return !EXCLUDE_ID.Contains(cmd.ID) && !EXCLUDE_CATEGORY.Contains(cmd.Category) && INCLUDE_LAYER.Contains(cmd.Layer);
         }
-        public static List<QudMenuItem> GetAllCommandsToItems()
+
+        public struct QommandPaletteItem
         {
-            List<QudMenuItem> res = CommandBindingManager.CommandsByID
+            public QudMenuItem qudMenuItem;
+            public string commandName;
+            public GameCommand.KeyboardBinding primaryKeybind;
+        }
+        public static List<QommandPaletteItem> GetAllCommandsToItems()
+        {
+            List<QommandPaletteItem> res = CommandBindingManager.CommandsByID
             .ToList()
             .Where(item => IncludeCommand(item.Value))
-            .Select(item => new QudMenuItem { text = Markup.Transform(GameCommandToString(item.Value)), command = item.Value.ID, hotkey = "" })
+            .Select(item => new QommandPaletteItem
+            {
+                commandName = item.Value.DisplayText
+                ,
+                primaryKeybind = item.Value.keyboardBindings.IsNullOrEmpty() ? null : item.Value.keyboardBindings[0]
+                ,
+                qudMenuItem = new QudMenuItem { text = Markup.Transform(GameCommandToString(item.Value)), command = item.Value.ID, hotkey = "" }
+            })
             .ToList();
             res.AddRange(AbilityManager.PlayerAbilities
-                .Select(item => new QudMenuItem { text = Markup.Transform($"{{{{Y|{item.DisplayName}}}}}"), command = item.Command, hotkey = "" }).ToList());
+                .Select(item => new QommandPaletteItem
+                {
+                    commandName = item.DisplayName
+                ,
+                    primaryKeybind = null
+                ,
+                    qudMenuItem = new QudMenuItem { text = Markup.Transform($"{{{{Y|{item.DisplayName}}}}}"), command = item.Command, hotkey = "" }
+                }).ToList());
             return res;
         }
-        public static List<QudMenuItem> FuzzySearch(List<QudMenuItem> data, string input, int threshold = 2, int maxResults = 10)
+        public static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input, int threshold = 2, int maxResults = 10)
         {
             return data
-                .Select(item => new { Item = item, Distance = LevenshteinDistance(item.text.ToLower(), input.ToLower()) })
-                .Where(x => x.Distance <= threshold || x.Item.text.ToLower().Contains(input.ToLower()))
+                .Select(item => new { Item = item, Distance = LevenshteinDistance(item.commandName.ToLower(), input.ToLower()) })
+                .Where(x => x.Distance <= threshold || x.Item.commandName.ToLower().Contains(input.ToLower()))
                 .OrderBy(x => x.Distance)
-                .Select(x => x.Item)
+                .Select(x => x.Item.qudMenuItem)
                 .Take(maxResults)
                 .ToList();
-        }
-        private static string StripChar(string str, char ch = '\xFF')
-        {
-            string res = "";
-            foreach (char c in str)
-            {
-                if (c == ch) continue;
-                else res += c;
-            }
-            return res;
         }
         private static int LevenshteinDistance(string source, string target)
         {
@@ -200,7 +211,7 @@ namespace Varocity_QoL.QommandPalette
 
             return distance[source.Length, target.Length];
         }
-        public static List<QudMenuItem> Varocity_FilterCommands(List<QudMenuItem> someCommands, string by)
+        public static List<QudMenuItem> FilterCommands(List<QommandPaletteItem> someCommands, string by)
         {
             List<QudMenuItem> res = new();
             if (!by.IsNullOrEmpty())
@@ -217,7 +228,7 @@ namespace Varocity_QoL.QommandPalette
             Action onHide = null)
         {
             var maxWidth = messageWindow.controller.GetComponent<ContentSizeWithMax>().MaximumPreferredSize.x;
-            List<QudMenuItem> allPossibleCommands = GetAllCommandsToItems();
+            List<QommandPaletteItem> allPossibleCommands = GetAllCommandsToItems();
             List<QudMenuItem> buttons = PopupMessage.CancelButton;
             CancellationToken cancelToken = default(CancellationToken);
             string PopupID = "CommandPalette";
@@ -272,7 +283,7 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.inputBox.onValueChanged.RemoveAllListeners();
             messageWindow.inputBox.onValueChanged.AddListener((string s) =>
             {
-                messageWindow.controller.menuData = Varocity_FilterCommands(allPossibleCommands, s);
+                messageWindow.controller.menuData = FilterCommands(allPossibleCommands, s);
                 messageWindow.controller.menuData.Reverse();
                 messageWindow.controller.UpdateElements(evenIfNotCurrent: true);
                 messageWindow.controller.UpdateButtonLayout();
@@ -308,11 +319,9 @@ namespace Varocity_QoL.QommandPalette
                     string inputDefault = Sidebar.FromCP437("");
                     Action<QudMenuItem> selectedItemCallback = delegate (QudMenuItem i)
                     {
-                        //MessageQueue.AddPlayerMessage("MenuData count: " + messageWindow.controller.menuData.Count.ToString() + "\tselectedOption: " + messageWindow.controller.selectedOption);
                         complete.SetResult(i);
                     }; Action<QudMenuItem> commandCallback = delegate (QudMenuItem i)
                     {
-                        //MessageQueue.AddPlayerMessage("MenuData count: " + messageWindow.controller.menuData.Count.ToString() + "\tselectedOption: " + messageWindow.controller.selectedOption);
                         complete.SetResult(i);
                     };
                     Action onHide = delegate

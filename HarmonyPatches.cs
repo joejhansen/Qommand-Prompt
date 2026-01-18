@@ -17,7 +17,7 @@ using static Qud.UI.QudBaseMenuController;
 // DONE: add the ability names in the ability menu, look at PlayerTurn for that
 // DONE: figure out how to justifyContent: space-between the text on the QudMenuItem.
 // DONE: make wait and move menu accessible
-// TODO: refine search to exclude \xFF char and keybinds, also make contains > 0 same priority as distance == 0
+// DONE: refine search to exclude \xFF char and keybinds, also make contains > 0 same priority as distance == 0
 [HarmonyPatch(typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>), "Update")]
 public class UpdatePatch
 {
