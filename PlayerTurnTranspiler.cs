@@ -14,7 +14,7 @@ public class PlayerTurnTranspiler
 
         for (int i = 0; i < codes.Count - 1; i++)
         {
-            // Find injection point - right before string hashing
+            // Find injection point right before string hashing
             if (codes[i].opcode == OpCodes.Ldloc_S &&
                 codes[i].operand.ToString().Contains("11") &&
                 i + 1 < codes.Count &&
@@ -24,8 +24,8 @@ public class PlayerTurnTranspiler
                 // steal starting labels and slap them on my new case
                 var stolenLabels = new List<Label>(codes[i].labels);
                 codes[i].labels.Clear();
-                Label newSitchLabel = generator.DefineLabel();
-                codes[i].labels.Add(newSitchLabel); // give the old first case a new label to give back control
+                Label originalEntryLabel = generator.DefineLabel();
+                codes[i].labels.Add(originalEntryLabel); // give the old first case a new label to give back control
 
                 var text2LocalVar = codes[i].operand;
                 Label myNewFuncLabel = generator.DefineLabel();
@@ -36,21 +36,19 @@ public class PlayerTurnTranspiler
                                 new CodeInstruction(OpCodes.Ldstr, QommandID),
                                 new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(string), "op_Equality", new[] { typeof(string), typeof(string) })), // always false atm
                                 new CodeInstruction(OpCodes.Brtrue_S, myNewFuncLabel),
-                                new CodeInstruction(OpCodes.Br, newSitchLabel), // Give back control to normal switch
+                                new CodeInstruction(OpCodes.Br, originalEntryLabel), // Give back control to normal switch
                                 
                                 // Qommand Pallet Handler
                                 new CodeInstruction(OpCodes.Nop) {labels = new List<Label>{myNewFuncLabel } },
                                 new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(QommandPalette), nameof(QommandPalette.GetQommand))),
                                 new CodeInstruction(OpCodes.Stloc_S, text2LocalVar),
-                                new CodeInstruction(OpCodes.Br, newSitchLabel), // Give back control to normal switch
-
-
+                                new CodeInstruction(OpCodes.Br, originalEntryLabel), // Give back control to normal switch
                             };
 
                 codes.InsertRange(i, newInstructions);
                 injected = true;
 
-                UnityEngine.Debug.Log("Successfully injected new switch case after CmdCompanions!");
+                UnityEngine.Debug.Log("Successfully injected new switch case before switch statement!");
                 break;
             }
         }

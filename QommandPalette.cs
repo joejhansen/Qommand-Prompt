@@ -9,8 +9,10 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
+using XRL;
 using XRL.Messages;
 using XRL.UI;
+using XRL.World;
 
 namespace Varocity_QoL.QommandPalette
 {
@@ -18,6 +20,83 @@ namespace Varocity_QoL.QommandPalette
     {
         public static System.Char SPACE = '\xFF';
         public static int MAX_MENU_ITEM_CHARS = 60;
+        public static string TITLE_TEXT = "{{W|Qommand Palette}}";
+        public static List<string> EXCLUDE_ID = new List<string>() { "Varocity_QommandPalette" };
+        public static List<string> EXCLUDE_CATEGORY = new List<string>() { "Debug", "Mouse-specific" };
+        public static List<string> INCLUDE_LAYER = new List<string>() { "Adventure", "System", "Basic Move / Attack" };
+        public static string CMD_WAIT_MENU = "CmdWaitMenu";
+        public static string CMD_MOVE_MENU = "CmdMoveMenu";
+        public static string GetQommand()
+        {
+            string res = WaitNewQommandPalette().Result;
+            if (res == CMD_WAIT_MENU) res = WaitMenu(res);
+            else if (res == CMD_MOVE_MENU) res = MoveMenu(res);
+            return res.IsNullOrEmpty() ? "CmdNone" : res;
+        }
+        public static string WaitMenu(string cmdString)
+        {
+
+            string[] array = new string[7] { "Wait 1 Turn", "Wait N Turns", "Wait 20 Turns", "Wait 100 Turns", "Wait Until Healed", "Wait Until Party Healed", "Wait Until Morning" };
+            char[] array2 = new char[array.Length];
+            char c = 'a';
+            int num = 0;
+            for (int num2 = array.Length; num < num2; num++)
+            {
+                array2[num] = c++;
+            }
+            switch (Popup.PickOption("Select Wait Style", null, "", "Sounds/UI/ui_notification", array, array2, null, null, null, null, null, 0, 60, 0, -1, AllowEscape: true))
+            {
+                case 0:
+                    cmdString = "CmdWait";
+                    break;
+                case 1:
+                    cmdString = "CmdWaitN";
+                    break;
+                case 2:
+                    cmdString = "CmdWait20";
+                    break;
+                case 3:
+                    cmdString = "CmdWait100";
+                    break;
+                case 4:
+                    cmdString = "CmdWaitUntilHealed";
+                    break;
+                case 5:
+                    cmdString = "CmdWaitUntilPartyHealed";
+                    break;
+                case 6:
+                    cmdString = "CmdWaitUntilMorning";
+                    break;
+            }
+            return cmdString;
+        }
+        public static string MoveMenu(string cmdString)
+        {
+            GetMovementCapabilitiesEvent getMovementCapabilitiesEvent = GetMovementCapabilitiesEvent.GetFor(The.Player);
+            string[] array3 = getMovementCapabilitiesEvent.Descriptions.ToArray();
+            char[] array4 = new char[array3.Length];
+            char c2 = 'a';
+            int num3 = 0;
+            for (int num4 = array3.Length; num3 < num4; num3++)
+            {
+                array4[num3] = c2++;
+            }
+            int num5 = Popup.PickOption("Select Move Style", null, "", "Sounds/UI/ui_notification", array3, array4, null, null, null, null, null, 0, 60, 0, -1, AllowEscape: true);
+            if (num5 >= 0)
+            {
+                string text4 = getMovementCapabilitiesEvent.Abilities[num5]?.NotUsableDescription;
+                if (text4 != null)
+                {
+                    Popup.ShowFail(text4);
+                }
+                else
+                {
+                    cmdString = getMovementCapabilitiesEvent.Commands[num5];
+                }
+            }
+            return cmdString;
+
+        }
         public static (string, int) GetPrimaryKeybind(GameCommand cmd, char color = 'W')
         {
             string res = "";
@@ -34,7 +113,7 @@ namespace Varocity_QoL.QommandPalette
         }
         public static string GameCommandToString(GameCommand cmd, char textColor = 'Y', char keybindColor = 'W')
         {
-            
+
             string res = "";
             string buffer = "";
             if (cmd.DisplayText.IsNullOrEmpty()) return res;
@@ -43,11 +122,6 @@ namespace Varocity_QoL.QommandPalette
             buffer = buffer.PadRight(paddingNeeded, SPACE);
             res = ($"{{{{{textColor}|{cmd.DisplayText}}}}}{buffer}{keybindString}");
             return res;
-        }
-        public static string GetQommand()
-        {
-            string res = WaitNewQommandPalette().Result;
-            return res.IsNullOrEmpty() ? "CmdNone" : res;
         }
         public static string PadStringInner(string left, string right, int maxWidth)
         {
@@ -63,7 +137,7 @@ namespace Varocity_QoL.QommandPalette
         }
         public static bool IncludeCommand(GameCommand cmd)
         {
-            return (cmd.ID != "Varocity_QommandPalette") && !(cmd.Category == "Debug" || cmd.Category == "Mouse-specific") && (cmd.Layer == "Adventure" || cmd.Layer == "System" || cmd.Category == "Basic Move / Attack");
+            return !EXCLUDE_ID.Contains(cmd.ID) && !EXCLUDE_CATEGORY.Contains(cmd.Category) && INCLUDE_LAYER.Contains(cmd.Layer);
         }
         public static List<QudMenuItem> GetAllCommandsToItems()
         {
@@ -86,9 +160,11 @@ namespace Varocity_QoL.QommandPalette
                 .Take(maxResults)
                 .ToList();
         }
-        private static string StripChar(string str, char ch = '\xFF') {
+        private static string StripChar(string str, char ch = '\xFF')
+        {
             string res = "";
-            foreach (char c in str) {
+            foreach (char c in str)
+            {
                 if (c == ch) continue;
                 else res += c;
             }
@@ -165,7 +241,6 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.centringLayoutGroup.enabled = true;
             messageWindow.popupPositionTransform.pivot = new Vector2(0.5f, 0.5f);
 
-
             messageWindow.EnforceSuspensionContext();
             messageWindow.PopupID = PopupID;
             messageWindow.cancellationToken = cancelToken;
@@ -175,9 +250,8 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.gameObject.SetActive(value: true);
             messageWindow.Message.SetText("");
             messageWindow.Message.GetComponent<LayoutElement>().minWidth = 0f;
-            messageWindow.commandCallback = commandCallback; // TODO: figure out what this is exactly
+            messageWindow.commandCallback = commandCallback;
             messageWindow.selectCallback = selectedItemCallback;
-            //messageWindow.selectCallback = delegate (QudMenuItem i) { };
             messageWindow.controller.menuData = new();
             messageWindow.controller.bottomContextOptions = buttons;
             messageWindow.WantsSpecificPrompt = null;
@@ -186,7 +260,7 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.inputBox.contentType = TMP_InputField.ContentType.Standard;
 
             messageWindow.TitleContainer.SetActive(value: true);
-            messageWindow.Title.SetText("{{W|Qommand Palette}}");
+            messageWindow.Title.SetText(TITLE_TEXT);
 
             messageWindow.inputBox.gameObject.SetActive(value: true);
             if (!messageWindow.controller.inputFields.Contains(messageWindow.inputBox))
@@ -205,10 +279,7 @@ namespace Varocity_QoL.QommandPalette
                 messageWindow.SizeContentToWidth();
             });
 
-
             CapabilityManager.SuggestOnscreenKeyboard();
-
-
 
             messageWindow.contextContainer.SetActive(value: false);
 
@@ -226,7 +297,6 @@ namespace Varocity_QoL.QommandPalette
         public static async Task<string> WaitNewQommandPalette()
         {
             ControlManager.ResetInput();
-
 
             TaskCompletionSource<QudMenuItem> complete = new TaskCompletionSource<QudMenuItem>();
             GameManager.Instance.uiQueue.awaitTask(delegate
