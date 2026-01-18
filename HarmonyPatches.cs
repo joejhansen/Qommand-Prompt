@@ -9,15 +9,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static Qud.UI.QudBaseMenuController;
 
-// DONE: all menu elements are highlight-able
-// DONE: patch Update() for the up and down arrow cases to fix incorrect wrapping
-// DONE: fix selected menu item outputting item directly below
-// DONE: make all of these exit if it doesn't detect it's from this mod
-// DONE: make window readjust size as menu items come and go, add this to onValueChanged handler of inputField
-// DONE: add the ability names in the ability menu, look at PlayerTurn for that
-// DONE: figure out how to justifyContent: space-between the text on the QudMenuItem.
-// DONE: make wait and move menu accessible
-// DONE: refine search to exclude \xFF char and keybinds, also make contains > 0 same priority as distance == 0
+
 [HarmonyPatch(typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>), "Update")]
 public class UpdatePatch
 {

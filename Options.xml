@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<options>
+	<option ID="Option_Varocity_QommandPalette_Command_Name_Color" DisplayText="Command name color" Category="Mods: Qommand Palette" Type="Combo" Values="R|Red,O|Orange,W|Yellow,G|Green,B|Blue,C|Cyan,M|Magenta,Y|White,k|Gray,K|Black" Default="Y"></option>
+	<option ID="Option_Varocity_QommandPalette_Keybind_Color" DisplayText="Command keybind color" Category="Mods: Qommand Palette" Type="Combo" Values="R|Red,O|Orange,W|Yellow,G|Green,B|Blue,C|Cyan,M|Magenta,Y|White,k|Gray,K|Black" Default="W"></option>
+	<option ID="Option_Varocity_QommandPalette_Use_Visible_Spacer" Category="Mods: Qommand Palette" DisplayText="Use visible padding" Type="Checkbox" Default="No">
+		<helptext>
+			Enables visible padding of menu items in the command palette. May help with tracking which command corresponds to which primary keybind.
+		</helptext>
+	</option>
+	<option ID="Option_Varocity_QommandPalette_Visible_Padding_Char" Category="Mods: Qommand Palette" DisplayText="Padding character" Type="Combo" Values="-,~,*,.,=,#" Default="-" Requires="Option_Varocity_QommandPalette_Use_Visible_Spacer==Yes"></option>
+	<option ID="Option_Varocity_QommandPalette_Visible_Padding_Color" DisplayText="Padding color" Category="Mods: Qommand Palette" Type="Combo" Values="R|Red,O|Orange,W|Yellow,G|Green,B|Blue,C|Cyan,M|Magenta,Y|White,k|Gray,K|Black" Default="k" Requires="Option_Varocity_QommandPalette_Use_Visible_Spacer==Yes"></option>
+</options>

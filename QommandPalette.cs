@@ -14,6 +14,17 @@ using XRL.Messages;
 using XRL.UI;
 using XRL.World;
 
+// DONE: all menu elements are highlight-able
+// DONE: patch Update() for the up and down arrow cases to fix incorrect wrapping
+// DONE: fix selected menu item outputting item directly below
+// DONE: make all of these exit if it doesn't detect it's from this mod
+// DONE: make window readjust size as menu items come and go, add this to onValueChanged handler of inputField
+// DONE: add the ability names in the ability menu, look at PlayerTurn for that
+// DONE: figure out how to justifyContent: space-between the text on the QudMenuItem.
+// DONE: make wait and move menu accessible
+// DONE: refine search to exclude \xFF char and keybinds, also make contains > 0 same priority as distance == 0
+// DONE: Make options for if you want - or ~ as a spacer, also requires adding spacers to ability commands
+// DONE: Make a preview image for the mod
 namespace Varocity_QoL.QommandPalette
 {
     internal class QommandPalette
@@ -21,11 +32,37 @@ namespace Varocity_QoL.QommandPalette
         public static System.Char SPACE = '\xFF';
         public static int MAX_MENU_ITEM_CHARS = 60;
         public static string TITLE_TEXT = "{{W|Qommand Palette}}";
+        public static string POPUP_ID = "CommandPalette";
+
         public static List<string> EXCLUDE_ID = new List<string>() { "Varocity_QommandPalette" };
         public static List<string> EXCLUDE_CATEGORY = new List<string>() { "Debug", "Mouse-specific" };
         public static List<string> INCLUDE_LAYER = new List<string>() { "Adventure", "System", "Basic Move / Attack" };
+
         public static string CMD_WAIT_MENU = "CmdWaitMenu";
         public static string CMD_MOVE_MENU = "CmdMoveMenu";
+
+        public static int LEVENSHTEIN_THRESHOLD = 2;
+        public static int MAX_SEARCH_RESULTS = 10;
+
+        public struct Options
+        {
+            public string CommandNameColor;
+            public string KeybindColor;
+            public bool IsPaddingVisible;
+            public string PaddingChar;
+            public string PaddingColor;
+        }
+        public static Options GetOptions()
+        {
+            return new Options()
+            {
+                CommandNameColor = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Command_Name_Color"),
+                KeybindColor = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Keybind_Color"),
+                IsPaddingVisible = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Use_Visible_Spacer").EqualsNoCase("Yes"),
+                PaddingChar = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Visible_Padding_Char"),
+                PaddingColor = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Visible_Padding_Color"),
+            };
+        }
         public static string GetQommand()
         {
             string res = WaitNewQommandPalette().Result;
@@ -111,7 +148,7 @@ namespace Varocity_QoL.QommandPalette
             res = $"{{{{{color}|{res}}}}}";
             return (res, innerLength);
         }
-        public static string GameCommandToString(GameCommand cmd, char textColor = 'Y', char keybindColor = 'W')
+        public static string GameCommandToString(GameCommand cmd, char textColor = 'Y', char keybindColor = 'W', bool isPaddingVisible = false, char paddingChar = '-', char paddingColor = 'k')
         {
 
             string res = "";
@@ -119,7 +156,8 @@ namespace Varocity_QoL.QommandPalette
             if (cmd.DisplayText.IsNullOrEmpty()) return res;
             var (keybindString, keybindLength) = GetPrimaryKeybind(cmd, keybindColor);
             int paddingNeeded = (MAX_MENU_ITEM_CHARS - cmd.DisplayText.Length - keybindLength);
-            buffer = buffer.PadRight(paddingNeeded, SPACE);
+            if (isPaddingVisible) buffer = $"{{{{{paddingColor}|{buffer.PadRight(paddingNeeded, paddingChar)}}}}}";
+            else buffer = buffer.PadRight(paddingNeeded, SPACE);
             res = ($"{{{{{textColor}|{cmd.DisplayText}}}}}{buffer}{keybindString}");
             return res;
         }
@@ -148,6 +186,7 @@ namespace Varocity_QoL.QommandPalette
         }
         public static List<QommandPaletteItem> GetAllCommandsToItems()
         {
+            Options options = GetOptions();
             List<QommandPaletteItem> res = CommandBindingManager.CommandsByID
             .ToList()
             .Where(item => IncludeCommand(item.Value))
@@ -157,28 +196,40 @@ namespace Varocity_QoL.QommandPalette
                 ,
                 primaryKeybind = item.Value.keyboardBindings.IsNullOrEmpty() ? null : item.Value.keyboardBindings[0]
                 ,
-                qudMenuItem = new QudMenuItem { text = Markup.Transform(GameCommandToString(item.Value)), command = item.Value.ID, hotkey = "" }
+                qudMenuItem = new QudMenuItem
+                {
+                    text = Markup.Transform(GameCommandToString(item.Value, options.CommandNameColor[0], options.KeybindColor[0], options.IsPaddingVisible, options.PaddingChar[0], options.PaddingColor[0])),
+                    command = item.Value.ID,
+                    hotkey = ""
+                }
             })
             .ToList();
+
             res.AddRange(AbilityManager.PlayerAbilities
-                .Select(item => new QommandPaletteItem
+                .Select(item =>
                 {
-                    commandName = item.DisplayName
+                    string padding = "";
+                    if (options.IsPaddingVisible) padding = $"{{{{{options.PaddingColor}|{padding.PadRight(MAX_MENU_ITEM_CHARS - item.DisplayName.Length, options.PaddingChar[0])}}}}}";
+                    return new QommandPaletteItem
+                    {
+                        commandName = item.DisplayName
                 ,
-                    primaryKeybind = null
+                        primaryKeybind = null
                 ,
-                    qudMenuItem = new QudMenuItem { text = Markup.Transform($"{{{{Y|{item.DisplayName}}}}}"), command = item.Command, hotkey = "" }
+                        qudMenuItem = new QudMenuItem { text = Markup.Transform($"{{{{{options.CommandNameColor[0]}|{item.DisplayName}}}}}{padding}"), command = item.Command, hotkey = "" }
+                    };
                 }).ToList());
             return res;
         }
-        public static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input, int threshold = 2, int maxResults = 10)
+        public static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input)
         {
+
             return data
                 .Select(item => new { Item = item, Distance = LevenshteinDistance(item.commandName.ToLower(), input.ToLower()) })
-                .Where(x => x.Distance <= threshold || x.Item.commandName.ToLower().Contains(input.ToLower()))
+                .Where(x => x.Distance <= LEVENSHTEIN_THRESHOLD || x.Item.commandName.ToLower().Contains(input.ToLower()))
                 .OrderBy(x => x.Distance)
                 .Select(x => x.Item.qudMenuItem)
-                .Take(maxResults)
+                .Take(MAX_SEARCH_RESULTS)
                 .ToList();
         }
         private static int LevenshteinDistance(string source, string target)
@@ -231,7 +282,7 @@ namespace Varocity_QoL.QommandPalette
             List<QommandPaletteItem> allPossibleCommands = GetAllCommandsToItems();
             List<QudMenuItem> buttons = PopupMessage.CancelButton;
             CancellationToken cancelToken = default(CancellationToken);
-            string PopupID = "CommandPalette";
+
             string RestrictChars = "";
             int DefaultSelected = 0;
 
@@ -253,7 +304,7 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.popupPositionTransform.pivot = new Vector2(0.5f, 0.5f);
 
             messageWindow.EnforceSuspensionContext();
-            messageWindow.PopupID = PopupID;
+            messageWindow.PopupID = POPUP_ID;
             messageWindow.cancellationToken = cancelToken;
             messageWindow.onHide = onHide;
             messageWindow.canvasGroup.alpha = 0f;
@@ -302,7 +353,7 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.controller.Reselect(DefaultSelected);
             messageWindow.controller.Update();
             messageWindow.SizeContentToWidth();
-            PopupMessage.lastPopupID = PopupID;
+            PopupMessage.lastPopupID = POPUP_ID;
         }
 
         public static async Task<string> WaitNewQommandPalette()
