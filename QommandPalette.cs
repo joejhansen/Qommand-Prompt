@@ -13,6 +13,8 @@ using XRL;
 using XRL.Messages;
 using XRL.UI;
 using XRL.World;
+using XRL.World.Parts;
+using XRL.World.Parts.Mutation;
 
 // DONE: all menu elements are highlight-able
 // DONE: patch Update() for the up and down arrow cases to fix incorrect wrapping
@@ -25,7 +27,12 @@ using XRL.World;
 // DONE: refine search to exclude \xFF char and keybinds, also make contains > 0 same priority as distance == 0
 // DONE: Make options for if you want - or ~ as a spacer, also requires adding spacers to ability commands
 // DONE: Make a preview image for the mod
-namespace Varocity_QoL.QommandPalette
+// TODO: Show status of abilities, cooldown, on/off, charges, etc.
+// there's no base charges property, every class that has a charge in-game has its own custom implementation <-- doesn't matter cuz it's natively handled
+// usually by doing some math on two different, idiosynchratic properties within itself like (MaxPower - PowerPenalty) as in lightManip
+// TODO: Extract fixed functions from patches to member functions of QommandPalette to be less invasive
+// p sure I can't do this for the Transpiler, though. Discord suggested an active ability part on the player but that's not what I want.
+namespace Varocity_QommandPalette.QommandPalette
 {
     internal class QommandPalette
     {
@@ -134,6 +141,75 @@ namespace Varocity_QoL.QommandPalette
             return cmdString;
 
         }
+        public struct AbilityInfo
+        {
+            public int toggledOn;
+            public int cooldownTotal;
+            public int cooldownRounds;
+            //public int charges;
+        }
+        public static int GetAbilityCooldownRounds(ActivatedAbilityEntry ability)
+        {
+            int cdr = -1;
+            if (!ability.AlwaysAllowToggleOff || !ability.ToggleState || !ability.Toggleable) cdr = ability.CooldownRounds;
+            return cdr;
+        }
+        public static int GetAbilityCooldown(ActivatedAbilityEntry ability)
+        {
+            int cd = -1;
+            if (!ability.AlwaysAllowToggleOff || !ability.ToggleState || !ability.Toggleable) cd = ability.Cooldown;
+            return cd;
+        }
+        public static int GetAbilityCharges(ActivatedAbilityEntry ability)
+        {
+            int charges = -1;
+            IPart someClass = The.Player.GetPart(ability.Class);
+            if (someClass == null) return charges;
+
+            switch (ability.Class)
+            {
+                case "LightManipulation":
+                    {
+                        LightManipulation lightManip = someClass as LightManipulation;
+                        charges = (lightManip.MaxLightRadius - lightManip.RadiusPenalty);
+                        break;
+                    }
+                case "Quills":
+                    {
+                        Quills quills = someClass as Quills;
+                        charges = quills.nQuills;
+                        break;
+                    }
+                default: { break; }
+            }
+            return charges;
+        }
+        public static int GetAbilityToggleState(ActivatedAbilityEntry ability)
+        {
+            int res = ability.Toggleable ? ability.ToggleState ? 1 : 0 : -1;
+            switch (ability.Class)
+            {
+                case "Carapace":
+                    {
+                        var carapace = (Carapace)The.Player.GetPart(ability.Class);
+                        if (carapace == null) break;
+                        res = carapace.Tight ? 1 : 0;
+                        break;
+                    }
+            }
+            return res;
+        }
+        public static AbilityInfo GetAbilityInfo(ActivatedAbilityEntry ability)
+        {
+            return new AbilityInfo
+            {
+                toggledOn = GetAbilityToggleState(ability),
+
+                cooldownTotal = GetAbilityCooldown(ability),
+                cooldownRounds = GetAbilityCooldownRounds(ability),
+                //charges = GetAbilityCharges(ability) 
+            };
+        }
         public static (string, int) GetPrimaryKeybind(GameCommand cmd, char color = 'W')
         {
             string res = "";
@@ -178,24 +254,24 @@ namespace Varocity_QoL.QommandPalette
             return !EXCLUDE_ID.Contains(cmd.ID) && !EXCLUDE_CATEGORY.Contains(cmd.Category) && INCLUDE_LAYER.Contains(cmd.Layer);
         }
 
+
         public struct QommandPaletteItem
         {
             public QudMenuItem qudMenuItem;
+            public object original;
             public string commandName;
             public GameCommand.KeyboardBinding primaryKeybind;
         }
-        public static List<QommandPaletteItem> GetAllCommandsToItems()
+        public static List<QommandPaletteItem> GetAllCommandsToItems(Options options)
         {
-            Options options = GetOptions();
             List<QommandPaletteItem> res = CommandBindingManager.CommandsByID
             .ToList()
             .Where(item => IncludeCommand(item.Value))
             .Select(item => new QommandPaletteItem
             {
-                commandName = item.Value.DisplayText
-                ,
-                primaryKeybind = item.Value.keyboardBindings.IsNullOrEmpty() ? null : item.Value.keyboardBindings[0]
-                ,
+                original = item.Value,
+                commandName = item.Value.DisplayText,
+                primaryKeybind = item.Value.keyboardBindings.IsNullOrEmpty() ? null : item.Value.keyboardBindings[0],
                 qudMenuItem = new QudMenuItem
                 {
                     text = Markup.Transform(GameCommandToString(item.Value, options.CommandNameColor[0], options.KeybindColor[0], options.IsPaddingVisible, options.PaddingChar[0], options.PaddingColor[0])),
@@ -208,29 +284,71 @@ namespace Varocity_QoL.QommandPalette
             res.AddRange(AbilityManager.PlayerAbilities
                 .Select(item =>
                 {
+                    //item.Enabled?
                     string padding = "";
-                    if (options.IsPaddingVisible) padding = $"{{{{{options.PaddingColor}|{padding.PadRight(MAX_MENU_ITEM_CHARS - item.DisplayName.Length, options.PaddingChar[0])}}}}}";
+                    //if (options.IsPaddingVisible) padding = $"{{{{{options.PaddingColor}|{padding.PadRight(MAX_MENU_ITEM_CHARS - item.DisplayName.Length, options.PaddingChar[0])}}}}}";
                     return new QommandPaletteItem
                     {
-                        commandName = item.DisplayName
-                ,
-                        primaryKeybind = null
-                ,
-                        qudMenuItem = new QudMenuItem { text = Markup.Transform($"{{{{{options.CommandNameColor[0]}|{item.DisplayName}}}}}{padding}"), command = item.Command, hotkey = "" }
+                        original = item,
+                        commandName = item.DisplayName,
+                        primaryKeybind = null,
+                        qudMenuItem = new QudMenuItem
+                        {
+                            //text = Markup.Transform($"{{{{{options.CommandNameColor[0]}|{item.DisplayName}}}}}{padding}")
+                            text = "Something went wrong getting ability info."
+                            ,
+                            command = item.Command
+                            ,
+                            hotkey = ""
+                        }
                     };
                 }).ToList());
             return res;
         }
-        public static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input)
+        public static string ActivatedAbilityEntryToString(ActivatedAbilityEntry ability, Options options)
         {
+            AbilityInfo info = GetAbilityInfo(ability);
+            string padding = "";
+            string commandNameFormatted = $"{{{{{options.CommandNameColor}|{ability.DisplayName}}}}}";
+            //string chargesString = info.charges != -1
+            //                            ? $" [Charges: {info.charges}]"
+            //                            : "";
+            string toggleString = info.toggledOn != -1
+                                        ? info.toggledOn == 1
+                                            ? " [ON]"
+                                            : " [OFF]"
+                                        : "";
+            string cooldownString = info.cooldownTotal != -1 && info.cooldownRounds > 0 ? $" [Cooldown: {info.cooldownRounds} Turns]" : "";
 
-            return data
+            int extraElements = (cooldownString.IsNullOrEmpty() ? 0 : 1) + (toggleString.IsNullOrEmpty() ? 0 : 1);
+            int amountToPad = MAX_MENU_ITEM_CHARS - ability.DisplayName.Length - cooldownString.Length - toggleString.Length - extraElements; // that last one is for the extra spaces between elements
+            string fullFormatted = $"{commandNameFormatted}{toggleString}{cooldownString}{{{{{options.PaddingColor}|{padding.PadRight(amountToPad, options.IsPaddingVisible ? options.PaddingChar[0] : SPACE)}}}}}";
+            return fullFormatted;
+            //if (cooldownString.IsNullOrEmpty() &&)
+
+            //if (options.IsPaddingVisible) padding = $"{{{{{options.PaddingColor}|{padding.PadRight(MAX_MENU_ITEM_CHARS - ability.DisplayName.Length, options.PaddingChar[0])}}}}}";
+        }
+        public static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input, Options options)
+        {
+            List<QommandPaletteItem> res = data
                 .Select(item => new { Item = item, Distance = LevenshteinDistance(item.commandName.ToLower(), input.ToLower()) })
                 .Where(x => x.Distance <= LEVENSHTEIN_THRESHOLD || x.Item.commandName.ToLower().Contains(input.ToLower()))
                 .OrderBy(x => x.Distance)
-                .Select(x => x.Item.qudMenuItem)
                 .Take(MAX_SEARCH_RESULTS)
+                .Select(x => x.Item)
                 .ToList();
+
+            for (int i = 0; i < res.Count; i++)
+            {
+
+                if (res[i].original is ActivatedAbilityEntry entry)
+                {
+                    var thisEntry = res[i];
+                    thisEntry.qudMenuItem.text = ActivatedAbilityEntryToString(entry, options);
+                    res[i] = thisEntry; // struct fields can't be mutated because it has no ref class? so we extract above and reassign
+                }
+            }
+            return res.Select(item => item.qudMenuItem).ToList();
         }
         private static int LevenshteinDistance(string source, string target)
         {
@@ -262,12 +380,12 @@ namespace Varocity_QoL.QommandPalette
 
             return distance[source.Length, target.Length];
         }
-        public static List<QudMenuItem> FilterCommands(List<QommandPaletteItem> someCommands, string by)
+        public static List<QudMenuItem> FilterCommands(List<QommandPaletteItem> someCommands, string by, Options options)
         {
             List<QudMenuItem> res = new();
             if (!by.IsNullOrEmpty())
             {
-                res = FuzzySearch(someCommands, by);
+                res = FuzzySearch(someCommands, by, options);
             }
             return res;
         }
@@ -278,8 +396,9 @@ namespace Varocity_QoL.QommandPalette
             Action<QudMenuItem> commandCallback = null,
             Action onHide = null)
         {
+            Options options = GetOptions();
             var maxWidth = messageWindow.controller.GetComponent<ContentSizeWithMax>().MaximumPreferredSize.x;
-            List<QommandPaletteItem> allPossibleCommands = GetAllCommandsToItems();
+            List<QommandPaletteItem> allPossibleCommands = GetAllCommandsToItems(options);
             List<QudMenuItem> buttons = PopupMessage.CancelButton;
             CancellationToken cancelToken = default(CancellationToken);
 
@@ -334,7 +453,7 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.inputBox.onValueChanged.RemoveAllListeners();
             messageWindow.inputBox.onValueChanged.AddListener((string s) =>
             {
-                messageWindow.controller.menuData = FilterCommands(allPossibleCommands, s);
+                messageWindow.controller.menuData = FilterCommands(allPossibleCommands, s, options);
                 messageWindow.controller.menuData.Reverse();
                 messageWindow.controller.UpdateElements(evenIfNotCurrent: true);
                 messageWindow.controller.UpdateButtonLayout();
@@ -351,6 +470,7 @@ namespace Varocity_QoL.QommandPalette
             messageWindow.bottomContextController?.RefreshButtons();
             messageWindow.Show();
             messageWindow.controller.Reselect(DefaultSelected);
+            Action something = delegate () { };
             messageWindow.controller.Update();
             messageWindow.SizeContentToWidth();
             PopupMessage.lastPopupID = POPUP_ID;

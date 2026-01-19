@@ -1,7 +1,7 @@
 ﻿using HarmonyLib;
 using System.Collections.Generic;
 using System.Reflection.Emit;
-using Varocity_QoL.QommandPalette;
+using Varocity_QommandPalette.QommandPalette;
 
 [HarmonyPatch(typeof(XRL.Core.XRLCore), "PlayerTurn")]
 public class PlayerTurnTranspiler
