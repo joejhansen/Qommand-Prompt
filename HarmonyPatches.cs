@@ -99,64 +99,6 @@ public class UpdatePatch {
     }
 }
 
-//[HarmonyPatch(typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>), "selectedOption", MethodType.Setter)]
-//public class SelectedOptionSetterPatch {
-//    public static bool Prefix(object __instance, int value) {
-//        return true; // turns out this func is fine?
-//        var controller = __instance as QudTextMenuController;
-//        if (controller == null) return true;
-//        if (controller.inputFields.Count == 0 || controller.menuData.Count == 0) return true; // check if bug conditions are met
-
-//        var _selectedOptionField = typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>)
-//            .GetField("_selectedOption", BindingFlags.NonPublic | BindingFlags.Instance);
-//        var menuItemsField = typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>)
-//            .GetField("menuItems", BindingFlags.NonPublic | BindingFlags.Instance);
-
-//        if (_selectedOptionField == null || menuItemsField == null) return true;
-
-//        int currentSelectedOption = (int)_selectedOptionField.GetValue(__instance);
-//        var menuItems = (List<SelectableTextMenuItem>)menuItemsField.GetValue(__instance);
-
-//        if (value == -1) {
-//            _selectedOptionField.SetValue(__instance, -1);
-//            return false;
-//        }
-
-//        if (value == currentSelectedOption) return false;
-
-//        int newSelectedOption = Math.Max(0, Math.Min(controller.optionsCount - 1, value));
-//        _selectedOptionField.SetValue(__instance, newSelectedOption);
-
-//        int num = controller.inputFields?.Count ?? 0;
-
-//        var playClickMethod = __instance.GetType().GetMethod("PlayClick", BindingFlags.NonPublic | BindingFlags.Instance);
-
-//        if (newSelectedOption < num) {
-//            playClickMethod?.Invoke(__instance, null);
-//            controller.inputFields[newSelectedOption].Init();
-//            controller.inputFields[newSelectedOption].selected = true;
-//        }
-//        else if (newSelectedOption < menuItems.Count + num) {
-//            int menuIndex = newSelectedOption - num;
-//            if (controller.menuData != null && menuIndex >= 0 && menuIndex < controller.menuData.Count && menuIndex < menuItems.Count) {
-//                menuItems[menuIndex].selected = true;
-//                playClickMethod?.Invoke(__instance, null);
-//                controller.selectHandlers.Invoke(controller.menuData[menuIndex]);
-//            }
-//        }
-//        else {
-//            int buttonIndex = newSelectedOption - menuItems.Count - num;
-
-//            if (controller.menuBottomContext.buttons != null && buttonIndex >= 0 && buttonIndex < controller.menuBottomContext.buttons.Count) {
-//                playClickMethod?.Invoke(__instance, null);
-//                controller.menuBottomContext.buttons[buttonIndex].selected = true;
-//            }
-//        }
-
-//        return false;
-//    }
-//}
-
 [HarmonyPatch(typeof(QudBaseMenuController<QudMenuItem, SelectableTextMenuItem>), "SetSelected")]
 public class SetSelectedPatch {
     public static bool Prefix(object __instance, ControlledSelectable item, QudBaseMenuController.MenuEventPipeline pipeline) {
@@ -175,13 +117,7 @@ public class SetSelectedPatch {
 
             var menuItems = (List<SelectableTextMenuItem>)menuItemsField.GetValue(__instance);
             if (menuItems == null) return true;
-            //for (int i = 0; i < menuItems.Count; i++) {
-            //    MessageQueue.AddPlayerMessage(menuItems[i].itemText);
-            //}
-            //if (menuItems.Count != controller.menuData.Count) {
-
-            //    MessageQueue.AddPlayerMessage("Input fields is apart of menuitems");
-            //}
+            
             lastEventSourceField?.SetValue(__instance, pipeline);
 
             var isCurrentWindowField = __instance.GetType().GetField("isCurrentWindow", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
