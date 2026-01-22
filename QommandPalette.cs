@@ -54,13 +54,7 @@ namespace Varocity_QommandPalette {
             public string commandName;
             public GameCommand.KeyboardBinding primaryKeybind;
         }
-        struct Options {
-            public string CommandNameColor;
-            public string KeybindColor;
-            public bool IsPaddingVisible;
-            public string PaddingChar;
-            public string PaddingColor;
-        }
+
         struct AbilityInfo {
             public int toggledOn;
             public int cooldownTotal;
@@ -114,9 +108,8 @@ namespace Varocity_QommandPalette {
         }
 
         static void ShowQommandPalette(PopupMessage messageWindow, Action<QudMenuItem> selectedItemCallback, Action<QudMenuItem> commandCallback, Action onHide) {
-            Options options = GetOptions();
             var maxWidth = messageWindow.controller.GetComponent<ContentSizeWithMax>().MaximumPreferredSize.x;
-            List<QommandPaletteItem> allPossibleCommands = GetAllCommandsToItems(options);
+            List<QommandPaletteItem> allPossibleCommands = GetAllCommandsToItems();
             List<QudMenuItem> buttons = PopupMessage.CancelButton;
             CancellationToken cancelToken = default(CancellationToken);
 
@@ -165,7 +158,7 @@ namespace Varocity_QommandPalette {
             messageWindow.inputBox.text = "";
             messageWindow.inputBox.onValueChanged.RemoveAllListeners();
             messageWindow.inputBox.onValueChanged.AddListener((string s) => {
-                messageWindow.controller.menuData = FilterCommands(allPossibleCommands, s, options);
+                messageWindow.controller.menuData = FilterCommands(allPossibleCommands, s);
                 messageWindow.controller.menuData.Reverse();
                 messageWindow.controller.UpdateElements(evenIfNotCurrent: true);
                 messageWindow.controller.UpdateButtonLayout();
@@ -186,7 +179,7 @@ namespace Varocity_QommandPalette {
             PopupMessage.lastPopupID = POPUP_ID;
         }
 
-        static List<QommandPaletteItem> GetAllCommandsToItems(Options options) {
+        static List<QommandPaletteItem> GetAllCommandsToItems() {
             List<QommandPaletteItem> res = CommandBindingManager.CommandsByID
             .ToList()
             .Where(item => IncludeCommand(item.Value))
@@ -197,7 +190,7 @@ namespace Varocity_QommandPalette {
                 primaryKeybind = item.Value.keyboardBindings.IsNullOrEmpty() ? null : item.Value.keyboardBindings[0],
                 qudMenuItem = new QudMenuItem
                 {
-                    text = Markup.Transform(GameCommandToString(item.Value, options.CommandNameColor[0], options.KeybindColor[0], options.IsPaddingVisible, options.PaddingChar[0], options.PaddingColor[0])),
+                    text = Markup.Transform(GameCommandToString(item.Value)),
                     command = item.Value.ID,
                     hotkey = ""
                 }
@@ -220,16 +213,6 @@ namespace Varocity_QommandPalette {
                     };
                 }).ToList());
             return res;
-        }
-
-        static Options GetOptions() {
-            return new Options() {
-                CommandNameColor = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Command_Name_Color", "Y"),
-                KeybindColor = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Keybind_Color", "W"),
-                IsPaddingVisible = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Use_Visible_Spacer", "No").EqualsNoCase("Yes"),
-                PaddingChar = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Visible_Padding_Char", "-"),
-                PaddingColor = XRL.UI.Options.GetOption("Option_Varocity_QommandPalette_Visible_Padding_Color", "k"),
-            };
         }
 
         static int GetAbilityCooldownRounds(ActivatedAbilityEntry ability) {
@@ -265,7 +248,7 @@ namespace Varocity_QommandPalette {
             };
         }
 
-        static (string, int) GetPrimaryKeybind(GameCommand cmd, char color = 'W') {
+        static (string, int) GetPrimaryKeybind(GameCommand cmd) {
             string res = "";
             int innerLength = 0;
 
@@ -275,20 +258,20 @@ namespace Varocity_QommandPalette {
             if (first.Modifier.IsNullOrEmpty()) res = $"[{first.Key}]";
             else res = $"[{first.Modifier}+{first.Key}]";
             innerLength = res.Length;
-            res = $"{{{{{color}|{res}}}}}";
+            res = $"{{{{{Options.Keybind_ColorVariant}|{res}}}}}";
             return (res, innerLength);
         }
 
-        static string GameCommandToString(GameCommand cmd, char textColor = 'Y', char keybindColor = 'W', bool isPaddingVisible = false, char paddingChar = '-', char paddingColor = 'k') {
+        static string GameCommandToString(GameCommand cmd) {
 
             string res = "";
             string buffer = "";
             if (cmd.DisplayText.IsNullOrEmpty()) return res;
-            var (keybindString, keybindLength) = GetPrimaryKeybind(cmd, keybindColor);
+            var (keybindString, keybindLength) = GetPrimaryKeybind(cmd);
             int paddingNeeded = (MAX_MENU_ITEM_CHARS - cmd.DisplayText.Length - keybindLength);
-            if (isPaddingVisible) buffer = $"{{{{{paddingColor}|{buffer.PadRight(paddingNeeded, paddingChar)}}}}}";
+            if (Options.Use_Visible_Spacer) buffer = $"{{{{{Options.Visible_Padding_ColorVariant}|{buffer.PadRight(paddingNeeded, Options.Visible_Padding_CharVariant)}}}}}";
             else buffer = buffer.PadRight(paddingNeeded, SPACE);
-            res = ($"{{{{{textColor}|{cmd.DisplayText}}}}}{buffer}{keybindString}");
+            res = ($"{{{{{Options.Command_Name_ColorVariant}|{cmd.DisplayText}}}}}{buffer}{keybindString}");
             return res;
         }
 
@@ -296,10 +279,10 @@ namespace Varocity_QommandPalette {
             return !EXCLUDE_ID.Contains(cmd.ID) && !EXCLUDE_CATEGORY.Contains(cmd.Category) && INCLUDE_LAYER.Contains(cmd.Layer);
         }
 
-        static string ActivatedAbilityEntryToString(ActivatedAbilityEntry ability, Options options) {
+        static string ActivatedAbilityEntryToString(ActivatedAbilityEntry ability) {
             AbilityInfo info = GetAbilityInfo(ability);
             string padding = "";
-            string commandNameFormatted = $"{{{{{options.CommandNameColor}|{ability.DisplayName}}}}}";
+            string commandNameFormatted = $"{{{{{Options.Command_Name_ColorVariant}|{ability.DisplayName}}}}}";
             string toggleString = info.toggledOn != -1
                                         ? info.toggledOn == 1
                                             ? " [ON]"
@@ -309,11 +292,11 @@ namespace Varocity_QommandPalette {
 
             //int extraElements = (cooldownString.IsNullOrEmpty() ? 0 : 1) + (toggleString.IsNullOrEmpty() ? 0 : 1); // spacing is handled by the strings themselves but we may want this for later
             int amountToPad = MAX_MENU_ITEM_CHARS - ability.DisplayName.Length - cooldownString.Length - toggleString.Length;
-            string fullFormatted = $"{commandNameFormatted}{toggleString}{cooldownString}{{{{{options.PaddingColor}|{padding.PadRight(amountToPad, options.IsPaddingVisible ? options.PaddingChar[0] : SPACE)}}}}}";
+            string fullFormatted = $"{commandNameFormatted}{toggleString}{cooldownString}{{{{{Options.Visible_Padding_ColorVariant}|{padding.PadRight(amountToPad, Options.Use_Visible_Spacer? Options.Visible_Padding_CharVariant : SPACE)}}}}}";
             return fullFormatted;
         }
 
-        static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input, Options options) {
+        static List<QudMenuItem> FuzzySearch(List<QommandPaletteItem> data, string input) {
             List<QommandPaletteItem> res = data
                 .Select(item => new { Item = item, Distance = LevenshteinDistance(item.commandName.ToLower(), input.ToLower()) })
                 .Where(x => x.Distance <= LEVENSHTEIN_THRESHOLD || x.Item.commandName.ToLower().Contains(input.ToLower()))
@@ -325,7 +308,7 @@ namespace Varocity_QommandPalette {
             for (int i = 0; i < res.Count; i++) {
                 if (res[i].original is ActivatedAbilityEntry entry) {
                     var thisEntry = res[i];
-                    thisEntry.qudMenuItem.text = ActivatedAbilityEntryToString(entry, options);
+                    thisEntry.qudMenuItem.text = ActivatedAbilityEntryToString(entry);
                     res[i] = thisEntry; // struct fields can't be mutated because it has no ref class? so we extract above and reassign
                 }
             }
@@ -361,10 +344,10 @@ namespace Varocity_QommandPalette {
             return distance[source.Length, target.Length];
         }
 
-        static List<QudMenuItem> FilterCommands(List<QommandPaletteItem> someCommands, string by, Options options) {
+        static List<QudMenuItem> FilterCommands(List<QommandPaletteItem> someCommands, string by) {
             List<QudMenuItem> res = new();
             if (!by.IsNullOrEmpty()) {
-                res = FuzzySearch(someCommands, by, options);
+                res = FuzzySearch(someCommands, by);
             }
             return res;
         }
